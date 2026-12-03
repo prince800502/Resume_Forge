@@ -75,10 +75,10 @@ export function BlackHoleAnimation({ onComplete, isActive }: BlackHoleProps) {
 
     // Black hole properties
     let blackHoleRadius = 0
-    let targetRadius = Math.max(canvas.width, canvas.height) * 0.8
+    const targetRadius = Math.max(canvas.width, canvas.height) * 0.8
     let blastPhase = false
     let blastRadius = 0
-    let blastMaxRadius = Math.max(canvas.width, canvas.height) * 1.5
+    const blastMaxRadius = Math.max(canvas.width, canvas.height) * 1.5
 
     const timeline = gsap.timeline()
 

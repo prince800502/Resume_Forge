@@ -18,19 +18,3 @@ export const supabase = createClient(
     },
   }
 )
-
-// Admin client should NOT be created in the browser without a service-role key.
-// Keep it undefined until a secure backend provides it.
-export const supabaseAdmin =
-  import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY
-    ? createClient(
-        supabaseUrl,
-        import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY,
-        {
-          auth: {
-            autoRefreshToken: false,
-            persistSession: false,
-          },
-        }
-      )
-    : null

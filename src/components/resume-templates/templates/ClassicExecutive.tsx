@@ -249,6 +249,48 @@ export function ClassicExecutive({ data, colors, isExport = false }: ClassicExec
         </section>
       )}
 
+      {/* Projects */}
+      {projects.length > 0 && (
+        <section style={sectionStyle} data-section="projects">
+          <h2 style={headingStyle2}>Projects</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-entry)' }}>
+            {projects.map(project => (
+              <div key={project.id} style={{ ...entryStyle, paddingLeft: '1rem', borderLeftWidth: '2px', borderLeftStyle: 'solid', borderLeftColor: colors.primary }}>
+                <h3 style={{ fontWeight: 'bold', color: colors.heading }}>{project.name}</h3>
+                {project.description && (
+                  <p style={{ marginTop: '0.25rem', lineHeight: '1.6' }}>{project.description}</p>
+                )}
+                {project.technologies.length > 0 && (
+                  <p style={{ marginTop: '0.25rem', fontSize: '0.875rem', color: 'var(--muted-foreground)' }}>
+                    <span style={{ fontWeight: '500' }}>Technologies: </span>{project.technologies.join(', ')}
+                  </p>
+                )}
+                {project.highlights.length > 0 && (
+                  <ul style={{ listStyle: 'disc', paddingLeft: '1.5rem', marginTop: '0.25rem', lineHeight: '1.6' }}>
+                    {project.highlights.map((highlight, index) => <li key={`${project.id}-${index}`}>{highlight}</li>)}
+                  </ul>
+                )}
+                {(project.url || project.github) && (
+                  <p style={{ marginTop: '0.25rem', fontSize: '0.875rem' }}>
+                    {project.url && (
+                      <a href={project.url.startsWith('http') ? project.url : `https://${project.url}`} target="_blank" rel="noopener noreferrer" style={{ color: colors.accent, textDecoration: 'underline' }}>
+                        Project: {project.url}
+                      </a>
+                    )}
+                    {project.url && project.github && ' | '}
+                    {project.github && (
+                      <a href={project.github.startsWith('http') ? project.github : `https://${project.github}`} target="_blank" rel="noopener noreferrer" style={{ color: colors.accent, textDecoration: 'underline' }}>
+                        GitHub: {project.github}
+                      </a>
+                    )}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
         </div>
 
         {/* Vertical divider spanning full grid height */}

@@ -128,7 +128,25 @@ export function ExecutiveLeadership({ data, colors, isExport = false }: Executiv
           {personal.linkedin && (
             <a href={personal.linkedin.startsWith('http') ? personal.linkedin : `https://${personal.linkedin}`} 
                target="_blank" rel="noopener noreferrer" style={{ color: colors.accent, textDecoration: 'underline', opacity: 0.8 }}>
-              LinkedIn
+              {personal.linkedin.replace(/^https?:\/\//, '')}
+            </a>
+          )}
+          {personal.github && (
+            <a href={personal.github.startsWith('http') ? personal.github : `https://${personal.github}`}
+               target="_blank" rel="noopener noreferrer" style={{ color: colors.accent, textDecoration: 'underline', opacity: 0.8 }}>
+              {personal.github.replace(/^https?:\/\//, '')}
+            </a>
+          )}
+          {personal.website && (
+            <a href={personal.website.startsWith('http') ? personal.website : `https://${personal.website}`}
+               target="_blank" rel="noopener noreferrer" style={{ color: colors.accent, textDecoration: 'underline', opacity: 0.8 }}>
+              {personal.website.replace(/^https?:\/\//, '')}
+            </a>
+          )}
+          {personal.portfolio && (
+            <a href={personal.portfolio.startsWith('http') ? personal.portfolio : `https://${personal.portfolio}`}
+               target="_blank" rel="noopener noreferrer" style={{ color: colors.accent, textDecoration: 'underline', opacity: 0.8 }}>
+              {personal.portfolio.replace(/^https?:\/\//, '')}
             </a>
           )}
         </div>
@@ -297,6 +315,40 @@ export function ExecutiveLeadership({ data, colors, isExport = false }: Executiv
               </span>
             ))}
           </p>
+        </section>
+      )}
+
+      {/* Projects */}
+      {projects.length > 0 && (
+        <section style={sectionStyle} data-section="projects">
+          <h2 style={headingStyle2}>Projects</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-entry)' }}>
+            {projects.map((project) => (
+              <div key={project.id} style={entryStyle}>
+                <h3 style={{ ...headingStyle, fontSize: '1.125rem', marginBottom: '0.25rem' }}>{project.name}</h3>
+                {project.description && (
+                  <p style={{ color: 'var(--foreground)', lineHeight: '1.6' }}>{project.description}</p>
+                )}
+                {project.technologies.length > 0 && (
+                  <p style={{ marginTop: 'var(--space-item)', fontSize: '0.875rem', color: 'var(--muted-foreground)' }}>
+                    Technologies: {project.technologies.join(', ')}
+                  </p>
+                )}
+                {project.highlights.length > 0 && (
+                  <ul style={{ listStyle: 'disc', paddingLeft: '2rem', marginTop: 'var(--space-item)', lineHeight: '1.6' }}>
+                    {project.highlights.map((highlight, index) => <li key={`${project.id}-${index}`}>{highlight}</li>)}
+                  </ul>
+                )}
+                {(project.url || project.github) && (
+                  <p style={{ marginTop: 'var(--space-item)', fontSize: '0.875rem' }}>
+                    {project.url && <a href={project.url} target="_blank" rel="noopener noreferrer" style={{ color: colors.accent, textDecoration: 'underline' }}>Live: {project.url}</a>}
+                    {project.url && project.github && '  |  '}
+                    {project.github && <a href={project.github} target="_blank" rel="noopener noreferrer" style={{ color: colors.accent, textDecoration: 'underline' }}>Code: {project.github}</a>}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
         </section>
       )}
 

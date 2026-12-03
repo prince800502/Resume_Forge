@@ -354,28 +354,8 @@ export function SettingsPage() {
     
     // Password verified, proceed with deletion
     setShowDeleteModal(false)
-    await performAccountDeletion()
-  }, [user, session, deletePassword])
-
-  // Perform the actual account deletion
-  const performAccountDeletion = useCallback(async () => {
-    if (!user || !session) return
-    
-    setDeleteLoading(true)
-    setDeleteError(null)
-    
-    try {
-      await deleteAccount('DELETE')
-      toast.success('Account deleted successfully')
-      navigate('/', { replace: true })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to delete account'
-      setDeleteError(message)
-      toast.error(message)
-    } finally {
-      setDeleteLoading(false)
-    }
-  }, [user, session, deleteAccount, navigate])
+    await handleDeleteAccount()
+  }, [user, session, deletePassword, handleDeleteAccount])
 
   // Handle email change
   const handleEmailChange = useCallback(async (e: React.FormEvent) => {

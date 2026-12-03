@@ -70,14 +70,6 @@ export function ATSCheckerPage() {
   // Determine if we have a saved resume to analyze
   const hasSavedResume = !!resume
 
-  // Auto-analyze when resume changes (for saved resumes)
-  useEffect(() => {
-    if (resume && resume.id !== lastAnalyzedResumeId && analysisMode === 'saved') {
-      runAnalysis()
-      setLastAnalyzedResumeId(resume.id)
-    }
-  }, [resume, lastAnalyzedResumeId, jobDescription, analysisMode])
-
   const runAnalysis = useCallback(() => {
     if (!resume) return
     
@@ -90,6 +82,14 @@ export function ATSCheckerPage() {
       toast.success('ATS analysis complete')
     }, 500)
   }, [resume, jobDescription])
+
+  // Auto-analyze when resume changes (for saved resumes)
+  useEffect(() => {
+    if (resume && resume.id !== lastAnalyzedResumeId && analysisMode === 'saved') {
+      runAnalysis()
+      setLastAnalyzedResumeId(resume.id)
+    }
+  }, [resume, lastAnalyzedResumeId, analysisMode, runAnalysis])
 
   const handleJobDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setJobDescription(e.target.value)

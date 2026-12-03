@@ -80,12 +80,14 @@ interface DocxTemplateConfig {
     letterSpacing: number; // in twips (1/20 point)
     borderBottom: boolean;
     alignment: AlignmentTypeValue;
+    fontSize?: number; // in half-points
   };
   nameStyle: {
     fontSize: number; // half-points
     bold: boolean;
     alignment: AlignmentTypeValue;
     color: 'heading' | 'primary';
+    uppercase?: boolean;
   };
   contactStyle: {
     alignment: AlignmentTypeValue;
@@ -97,6 +99,10 @@ interface DocxTemplateConfig {
   columnSections: string[];
   headingColorUsage: 'heading' | 'primary' | 'accent';
   accentColorUsage: 'company' | 'dates' | 'both';
+  titleFontSize?: number; // in half-points
+  bodyFontSize?: number; // in half-points
+  summaryFontSize?: number; // in half-points
+  contactFontSize?: number; // in half-points
   dateFormat: 'short' | 'long';
   bulletStyle: 'disc' | 'dash' | 'arrow';
 }
@@ -175,14 +181,18 @@ const TEMPLATE_DOCX_CONFIG: Record<string, DocxTemplateConfig> = {
   'executive-1': {
     fontFamily: 'Georgia',
     fontFamilyFallback: '"Times New Roman", serif',
-    headingStyle: { uppercase: true, letterSpacing: 80, borderBottom: true, alignment: AlignmentType.LEFT },
-    nameStyle: { fontSize: 42, bold: true, alignment: AlignmentType.CENTER, color: 'heading' },
+    headingStyle: { uppercase: true, letterSpacing: 80, borderBottom: false, alignment: AlignmentType.LEFT, fontSize: 24 },
+    nameStyle: { fontSize: 72, bold: true, alignment: AlignmentType.CENTER, color: 'heading', uppercase: true },
     contactStyle: { alignment: AlignmentType.CENTER, separator: 'pipes', showIcons: false },
-    sectionOrder: ['summary', 'experience', 'education', 'skills', 'certifications', 'languages', 'projects', 'custom_sections'],
-    useColumns: true,
-    columnSections: ['skills', 'certifications', 'languages'],
-    headingColorUsage: 'primary',
+    sectionOrder: ['summary', 'skills', 'experience', 'education', 'certifications', 'languages', 'projects', 'custom_sections'],
+    useColumns: false,
+    columnSections: [],
+    headingColorUsage: 'heading',
     accentColorUsage: 'dates',
+    titleFontSize: 30,
+    bodyFontSize: 24,
+    summaryFontSize: 27,
+    contactFontSize: 21,
     dateFormat: 'long',
     bulletStyle: 'disc',
   },
@@ -226,12 +236,12 @@ export async function exportResumeToDocx(
   const templateConfig = TEMPLATE_DOCX_CONFIG[templateId] || TEMPLATE_DOCX_CONFIG['default'];
 
   // Normalize all colors
-  const primaryColor = createColorObject(colors?.primary, '4F46E5');
-  const headingColor = createColorObject(colors?.heading, '1E293B');
-  const accentColor = createColorObject(colors?.accent, '6366F1');
-  const textColor = createColorObject(colors?.text, '0F172A');
-  const secondaryColor = createColorObject(colors?.secondary, '1E293B');
-  const mutedColor = createColorObject('#64748B', '64748B');
+  const primaryColor = createColorObject(colors?.primary, 'B95025');
+  const headingColor = createColorObject(colors?.heading, '2B211A');
+  const accentColor = createColorObject(colors?.accent, 'D96532');
+  const textColor = createColorObject(colors?.text, '2B211A');
+  const secondaryColor = createColorObject(colors?.secondary, '74675D');
+  const mutedColor = createColorObject('#74675D', '74675D');
 
   const getHeadingColor = () => {
     switch (templateConfig.headingColorUsage) {
@@ -249,6 +259,7 @@ export async function exportResumeToDocx(
   const fontFamily = templateConfig.fontFamily;
   const fontFamilyFallback = templateConfig.fontFamilyFallback;
   const fontFamilyFull = `${fontFamily}, ${fontFamilyFallback}`;
+  const bodyFontSize = templateConfig.bodyFontSize ?? FONT_SIZES.body;
 
   const children: Paragraph[] = [];
   const sidebarChildren: Paragraph[] = [];
@@ -286,7 +297,7 @@ export async function exportResumeToDocx(
         text: headingText,
         bold: true,
         color: getHeadingColor().hex,
-        size: isSidebar ? 22 : 28,
+        size: isSidebar ? 22 : (templateConfig.headingStyle.fontSize ?? 28),
         font: fontFamilyFull,
         characterSpacing: templateConfig.headingStyle.letterSpacing,
       }),
@@ -324,7 +335,7 @@ export async function exportResumeToDocx(
         new TextRun({
           text,
           bold: options.bold ?? false,
-          size: options.size ?? (isSidebar ? FONT_SIZES.small : FONT_SIZES.body),
+          size: options.size ?? (isSidebar ? FONT_SIZES.small : bodyFontSize),
           color: options.color?.hex ?? getTextColor().hex,
           font: fontFamilyFull,
           italics: options.italics ?? false,
@@ -351,7 +362,7 @@ export async function exportResumeToDocx(
       children: [
         new TextRun({
           text: `${bulletChar} ${cleanText}`,
-          size: isSidebar ? FONT_SIZES.small : FONT_SIZES.body,
+          size: isSidebar ? FONT_SIZES.small : bodyFontSize,
           color: getTextColor().hex,
           font: fontFamilyFull,
         }),
@@ -404,7 +415,7 @@ export async function exportResumeToDocx(
         addParagraph({
           children: [new TextRun({
             text: part,
-            size: isSidebar ? FONT_SIZES.tiny : FONT_SIZES.contact,
+            size: isSidebar ? FONT_SIZES.tiny : (templateConfig.contactFontSize ?? FONT_SIZES.contact),
             color: getTextColor().hex,
             font: fontFamilyFull,
           })],
@@ -418,7 +429,7 @@ export async function exportResumeToDocx(
       addParagraph({
         children: [new TextRun({
           text: parts.join(separator),
-          size: isSidebar ? FONT_SIZES.tiny : FONT_SIZES.contact,
+          size: isSidebar ? FONT_SIZES.tiny : (templateConfig.contactFontSize ?? FONT_SIZES.contact),
           color: getTextColor().hex,
           font: fontFamilyFull,
         })],
@@ -430,7 +441,7 @@ export async function exportResumeToDocx(
       addParagraph({
         children: [new TextRun({
           text: parts.join('  |  '),
-          size: isSidebar ? FONT_SIZES.tiny : FONT_SIZES.contact,
+          size: isSidebar ? FONT_SIZES.tiny : (templateConfig.contactFontSize ?? FONT_SIZES.contact),
           color: getTextColor().hex,
           font: fontFamilyFull,
         })],
@@ -482,7 +493,7 @@ export async function exportResumeToDocx(
       addParagraph({
         children: [
           new TextRun({
-            text: fullName,
+            text: templateConfig.nameStyle.uppercase ? fullName.toUpperCase() : fullName,
             bold: templateConfig.nameStyle.bold,
             size: templateConfig.nameStyle.fontSize,
             color: nameColor.hex,
@@ -501,7 +512,7 @@ export async function exportResumeToDocx(
       children: [
         new TextRun({
           text: personal.title,
-          size: FONT_SIZES.title,
+          size: templateConfig.titleFontSize ?? FONT_SIZES.title,
           color: accentColor.hex,
           font: fontFamilyFull,
         }),
@@ -540,9 +551,9 @@ export async function exportResumeToDocx(
 
   const buildSummary = (isSidebar = false) => {
     if (summary?.trim()) {
-      addHeading('Professional Summary', HeadingLevel.HEADING_2, isSidebar);
+      addHeading(templateId === 'executive-1' ? 'Executive Summary' : 'Professional Summary', HeadingLevel.HEADING_2, isSidebar);
       addText(summary.trim(), { 
-        size: isSidebar ? FONT_SIZES.small : FONT_SIZES.body, 
+        size: isSidebar ? FONT_SIZES.small : (templateConfig.summaryFontSize ?? bodyFontSize),
         color: getTextColor(), 
         spacing: { before: SPACING.md, after: SPACING.xl } 
       }, isSidebar);
@@ -558,7 +569,7 @@ export async function exportResumeToDocx(
 
   const buildExperience = (isSidebar = false) => {
     if (experience.length > 0) {
-      addHeading('Professional Experience', HeadingLevel.HEADING_2, isSidebar);
+      addHeading(templateId === 'executive-1' ? 'Leadership Experience' : 'Professional Experience', HeadingLevel.HEADING_2, isSidebar);
       
       experience.forEach((exp, expIndex) => {
         const target = isSidebar ? sidebarChildren : children;
@@ -705,7 +716,7 @@ export async function exportResumeToDocx(
 
   const buildSkills = (isSidebar = false) => {
     if (skills.length > 0) {
-      addHeading(isSidebar ? 'Core Competencies' : 'Skills', HeadingLevel.HEADING_2, isSidebar);
+      addHeading(isSidebar || templateId === 'executive-1' ? 'Core Competencies' : 'Skills', HeadingLevel.HEADING_2, isSidebar);
       
       const categories: { value: string; label: string }[] = [
         { value: 'technical', label: 'Technical' },
@@ -809,7 +820,7 @@ export async function exportResumeToDocx(
 
   const buildCertifications = (isSidebar = false) => {
     if (certifications.length > 0) {
-      addHeading('Certifications', HeadingLevel.HEADING_2, isSidebar);
+      addHeading(templateId === 'executive-1' ? 'Board Roles & Certifications' : 'Certifications', HeadingLevel.HEADING_2, isSidebar);
       
       certifications.forEach((cert, certIndex) => {
         const target = isSidebar ? sidebarChildren : children;
@@ -1019,7 +1030,7 @@ export async function exportResumeToDocx(
           run: {
             font: fontFamilyFull,
             color: textColor.hex,
-            size: FONT_SIZES.body,
+            size: bodyFontSize,
           },
           paragraph: {
             spacing: { line: 276 }, // 1.15 line spacing
@@ -1035,7 +1046,7 @@ export async function exportResumeToDocx(
           run: {
             font: fontFamilyFull,
             color: textColor.hex,
-            size: FONT_SIZES.body,
+            size: bodyFontSize,
           },
           paragraph: {
             spacing: { line: 276, after: SPACING.md },
@@ -1086,6 +1097,7 @@ export async function exportResumeToDocx(
 export function getSafeFileName(title: string, extension: string): string {
   const safeTitle = title
     .trim()
+    // eslint-disable-next-line no-control-regex -- remove control characters from downloaded filenames
     .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
     .replace(/\s+/g, '_')
     .slice(0, 100) || 'Resume';

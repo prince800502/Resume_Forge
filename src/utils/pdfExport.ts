@@ -27,6 +27,108 @@ export interface PdfExportOptions {
   onProgress?: (stage: string, progress: number) => void;
 }
 
+/**
+ * Prefer page cuts between resume blocks so a heading, card row, or job entry
+ * is less likely to be split across two PDF pages.
+ */
+function getResumePageEnds(
+  resumePreview: HTMLElement,
+  contentHeightPx: number,
+  pageHeightPx: number,
+): number[] {
+  const previewTop = resumePreview.getBoundingClientRect().top
+  const breakCandidates = new Set<number>()
+  const addBreakCandidate = (element: Element) => {
+    const rect = element.getBoundingClientRect()
+    const bottom = Math.round(rect.bottom - previewTop)
+    if (bottom > 0 && bottom < contentHeightPx) breakCandidates.add(bottom)
+  }
+
+  const header = resumePreview.querySelector('header')
+  if (header) addBreakCandidate(header)
+
+  resumePreview.querySelectorAll('section[data-section]').forEach(section => {
+    addBreakCandidate(section)
+
+    const content = Array.from(section.children).find(child =>
+      !/^H[1-3]$/.test(child.tagName)
+    )
+    if (!content || content.children.length < 2) return
+
+    // Group cards that share a row (for example, the executive skills grid).
+    const rowBottoms = new Map<number, number>()
+    Array.from(content.children).forEach(child => {
+      const rect = child.getBoundingClientRect()
+      const rowTop = Math.round(rect.top - previewTop)
+      rowBottoms.set(rowTop, Math.max(rowBottoms.get(rowTop) ?? 0, Math.round(rect.bottom - previewTop)))
+    })
+    rowBottoms.forEach(bottom => {
+      if (bottom > 0 && bottom < contentHeightPx) breakCandidates.add(bottom)
+    })
+  })
+
+  const sortedBreaks = Array.from(breakCandidates).sort((a, b) => a - b)
+  const pageEnds: number[] = []
+  let pageStart = 0
+
+  while (pageStart < contentHeightPx) {
+    const targetEnd = Math.min(pageStart + pageHeightPx, contentHeightPx)
+    if (targetEnd >= contentHeightPx) {
+      pageEnds.push(contentHeightPx)
+      break
+    }
+
+    const minimumFilledEnd = pageStart + pageHeightPx * 0.45
+    const safeEnd = sortedBreaks
+      .filter(candidate => candidate >= minimumFilledEnd && candidate <= targetEnd - 4)
+      .at(-1)
+    const pageEnd = safeEnd ?? targetEnd
+
+    if (pageEnd <= pageStart) break
+    pageEnds.push(pageEnd)
+    pageStart = pageEnd
+  }
+
+  return pageEnds
+}
+
+function createSearchableTextLines(pdf: jsPDF, resumePreview: HTMLElement): string[] {
+  const printableText = resumePreview.innerText
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2022\u00b7]/g, '-')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[^\x20-\x7E\n]/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
+  pdf.setFont('helvetica', 'normal')
+  pdf.setFontSize(5)
+  return pdf.splitTextToSize(printableText, CONTENT_WIDTH_MM - 2)
+}
+
+function addSearchableTextPage(
+  pdf: jsPDF,
+  lines: string[],
+  pageIndex: number,
+  pageCount: number,
+  x: number,
+  y: number,
+): void {
+  if (lines.length === 0) return
+
+  const linesPerPage = Math.ceil(lines.length / pageCount)
+  const pageLines = lines.slice(pageIndex * linesPerPage, (pageIndex + 1) * linesPerPage)
+  if (pageLines.length > 0) {
+    // Preserve the visual design while keeping the PDF selectable and ATS-readable.
+    pdf.text(pageLines, x, y, { renderingMode: 'invisible', lineHeightFactor: 1.1 })
+  }
+}
+
 export async function exportResumeToPdf(
   resumeData: ResumeData,
   options: PdfExportOptions = {}
@@ -151,29 +253,35 @@ export async function exportResumeToPdf(
     const usableHeight = CONTENT_HEIGHT_MM; // 257mm
 
     const imgData = canvas.toDataURL('image/png', 1.0);
+    const searchableTextLines = createSearchableTextLines(pdf, sourceResumePreview ?? contentDiv)
 
-    // Single-page optimization: if content fits, center it properly
+    // Keep the content aligned to the same top margin as the full-page preview.
     if (renderHeight <= usableHeight) {
       const x = marginX;
-      const y = marginY + (usableHeight - renderHeight) / 2; // Center vertically
+      const y = marginY;
       pdf.addImage(imgData, 'PNG', x, y, renderWidth, renderHeight);
+      addSearchableTextPage(pdf, searchableTextLines, 0, 1, x, y + 3)
     } else {
-      // Multi-page: slice the canvas horizontally with proper bitmap-to-mm conversion
-      // Calculate how many bitmap pixels fit per page
-      const pxPerPageBitmap = Math.round(usableHeight / bitmapToMmScale);
-      const totalPages = Math.ceil(canvas.height / pxPerPageBitmap);
-      
-      let currentY = marginY;
-      
+      // Paginate at safe section/entry boundaries where possible.
+      const pageHeightCss = usableHeight / bitmapToMmScale / CAPTURE_SCALE
+      const pageEndsCss = sourceResumePreview
+        ? getResumePageEnds(sourceResumePreview, contentHeightPx, pageHeightCss)
+        : Array.from({ length: Math.ceil(canvas.height / (pageHeightCss * CAPTURE_SCALE)) }, (_, index) =>
+            Math.min(contentHeightPx, (index + 1) * pageHeightCss)
+          )
+      if (pageEndsCss.at(-1) !== contentHeightPx) pageEndsCss.push(contentHeightPx)
+      const pageEndsBitmap = pageEndsCss.map(end => Math.min(canvas.height, Math.round(end * CAPTURE_SCALE)))
+      const totalPages = pageEndsBitmap.length
+      let sourceY = 0
+
       for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
         if (pageIndex > 0) {
           pdf.addPage();
-          currentY = marginY;
         }
 
         // Source rectangle in canvas pixels (bitmap pixels)
-        const sourceY = pageIndex * pxPerPageBitmap;
-        const sourceHeight = Math.min(pxPerPageBitmap, canvas.height - sourceY);
+        const sourceEnd = pageEndsBitmap[pageIndex]
+        const sourceHeight = Math.min(sourceEnd - sourceY, canvas.height - sourceY)
 
         if (sourceHeight <= 0) continue;
 
@@ -192,17 +300,9 @@ export async function exportResumeToPdf(
         
         // Convert sourceHeight (bitmap pixels) to mm using same scale
         const sliceRenderHeight = sourceHeight * (CONTENT_WIDTH_MM / canvas.width);
-
-        // Avoid placing tiny slices at page end (orphaned content)
-        const remainingSpace = pageHeight - marginY - currentY;
-        if (pageIndex < totalPages - 1 && sliceRenderHeight < 20 && remainingSpace < 40) {
-          // Move this slice to next page if it's very small and would leave little space
-          pdf.addPage();
-          currentY = marginY;
-        }
-
-        pdf.addImage(sliceImgData, 'PNG', marginX, currentY, renderWidth, sliceRenderHeight);
-        currentY += sliceRenderHeight;
+        pdf.addImage(sliceImgData, 'PNG', marginX, marginY, renderWidth, sliceRenderHeight);
+        addSearchableTextPage(pdf, searchableTextLines, pageIndex, totalPages, marginX, marginY + 3)
+        sourceY = sourceEnd
         
         options.onProgress?.(`Writing page ${pageIndex + 1}/${totalPages}...`, 60 + (pageIndex / totalPages) * 35);
       }

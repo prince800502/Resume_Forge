@@ -85,32 +85,6 @@ export function ResumeBuilderPage() {
     }
   }, [resume, loading, navigate])
   
-  // If resume not found, show loading or not found state
-  if (!resume) {
-    if (loading) {
-      return (
-        <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--background)' }}>
-          <div className="w-8 h-8 border-4 border-cosmic-500 border-t-transparent rounded-full animate-spin" />
-        </div>
-      )
-    }
-  
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--background)' }}>
-        <Card variant="glass" padding="lg" className="max-w-md text-center">
-          <SparklesIcon className="w-12 h-12 mx-auto mb-4 text-cosmic-500" />
-          <h2 className="text-2xl font-bold mb-2">Resume Not Found</h2>
-          <p className="text-[var(--muted-foreground)] mb-6">
-            The resume you're looking for doesn't exist or has been deleted.
-          </p>
-          <Button variant="primary" onClick={() => navigate('/dashboard')} leftIcon={<ArrowLeftIcon className="w-4 h-4" />}>
-            Back to Dashboard
-          </Button>
-        </Card>
-      </div>
-    )
-  }
-  
   // Sync context's currentResume with route resume when it changes
   useEffect(() => {
     if (resume && resume !== contextCurrentResume) {
@@ -135,19 +109,22 @@ export function ResumeBuilderPage() {
   const templateMeta = getTemplateById(activeTemplateId as any)
   const templateColors = templateMeta?.colors || TEMPLATE_METADATA[0].colors
   
+  const resumeTemplateId = resume?.template_id
+  const resumeId = resume?.id
+
   // Sync template when resume changes - only run when resume data actually changes
   useEffect(() => {
-    if (resume && resume.template_id !== activeTemplateId) {
-      setActiveTemplateId(resume.template_id)
+    if (resumeTemplateId && resumeTemplateId !== activeTemplateId) {
+      setActiveTemplateId(resumeTemplateId)
     }
-  }, [resume?.template_id, activeTemplateId])
+  }, [resumeTemplateId, activeTemplateId])
   
   // Initialize template from resume - only on mount/resume change
   useEffect(() => {
-    if (resume) {
-      setActiveTemplateId(resume.template_id)
+    if (resumeTemplateId) {
+      setActiveTemplateId(resumeTemplateId)
     }
-  }, [resume?.id])
+  }, [resumeId, resumeTemplateId])
   
   // Track the last saved data revision to prevent stale overwrites
   const saveRevisionRef = useRef(0)

@@ -384,7 +384,7 @@ export function calculateATSScore(resume: ResumeData, jobDescription?: string): 
   let missingKeywords: string[] = []
   let suggestedKeywords: string[] = []
   let keywordScore = 0
-  let keywordFeedback: string[] = []
+  const keywordFeedback: string[] = []
 
   if (jobDescription) {
     resumeKeywords = extractKeywords([

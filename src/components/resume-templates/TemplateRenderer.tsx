@@ -53,14 +53,14 @@ export function TemplateRenderer({ data, templateId, colors, isFullPreview = fal
     '--primary': colors.primary,
     '--accent': colors.accent,
     '--heading': colors.heading,
-    // Print-optimized spacing variables - more compact for export to fit content better
-    '--space-section': isExport ? '16px' : '32px',      // Between major sections
-    '--space-heading': isExport ? '8px' : '16px',       // After section heading
-    '--space-entry': isExport ? '12px' : '24px',        // Between entries
-    '--space-item': isExport ? '6px' : '12px',          // Between items within entry
-    '--space-tight': isExport ? '3px' : '6px',          // Tight spacing
-    '--radius-card': isExport ? '0' : '8px',            // Card radius (0 for print)
-    '--border-width': isExport ? '1px' : '1px',
+    // Keep spacing and shape identical between the live preview and exports.
+    '--space-section': '32px',      // Between major sections
+    '--space-heading': '16px',       // After section heading
+    '--space-entry': '24px',         // Between entries
+    '--space-item': '12px',          // Between items within entry
+    '--space-tight': '6px',          // Tight spacing
+    '--radius-card': '8px',
+    '--border-width': '1px',
   } as React.CSSProperties
 
   // CONSISTENT WIDTH: Always use content width (174mm) for both preview and export

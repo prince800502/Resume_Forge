@@ -115,8 +115,8 @@ export function createExportContainer(colors: ExportColors): {
 
   container.appendChild(contentDiv);
 
-  // Render TemplateRenderer directly into contentDiv with isFullPreview=true
-  // TemplateRenderer will create .resume-preview with its own internal padding
+  // Render TemplateRenderer directly into contentDiv. The caller chooses the
+  // split-preview height for PNG or the page-content height for PDF.
   const root = createRoot(contentDiv);
   // Note: The actual template rendering happens after this function returns
   // The caller must call root.render() with the TemplateRenderer
@@ -132,14 +132,15 @@ export function renderResumeToContainer(
   root: ReturnType<typeof createRoot>,
   data: ResumeData,
   templateId: string,
-  colors: ExportColors
+  colors: ExportColors,
+  isFullPreview = true
 ): void {
   root.render(
     <TemplateRenderer
       data={data}
       templateId={templateId}
       colors={colors}
-      isFullPreview={true}
+      isFullPreview={isFullPreview}
       isExport={true}
     />
   );
@@ -518,6 +519,7 @@ export function cleanupExportContainer(
 export function getSafeFileName(title: string, extension: string): string {
   const safeTitle = title
     .trim()
+    // eslint-disable-next-line no-control-regex -- remove control characters from downloaded filenames
     .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
     .replace(/\s+/g, '_')
     .slice(0, 100) || 'Resume';

@@ -14,6 +14,57 @@ interface AIRequest {
   jobDescription?: string
 }
 
+const MAX_REQUEST_BYTES = 128 * 1024
+const allowedTypes = new Set<AIRequest['type']>([
+  'summary',
+  'bullets',
+  'skills',
+  'improve',
+  'ats-feedback',
+])
+
+async function readJsonBody(
+  request: Request
+): Promise<{ ok: true; value: unknown } | { ok: false; status: 400 | 413; message: string }> {
+  const reader = request.body?.getReader()
+  if (!reader) return { ok: false, status: 400, message: 'Request body is required' }
+
+  const chunks: Uint8Array[] = []
+  let totalBytes = 0
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+
+      totalBytes += value.byteLength
+      if (totalBytes > MAX_REQUEST_BYTES) {
+        await reader.cancel()
+        return { ok: false, status: 413, message: 'Request body is too large' }
+      }
+
+      chunks.push(value)
+    }
+  } catch {
+    return { ok: false, status: 400, message: 'Unable to read request body' }
+  } finally {
+    reader.releaseLock()
+  }
+
+  const bytes = new Uint8Array(totalBytes)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+
+  try {
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) }
+  } catch {
+    return { ok: false, status: 400, message: 'Invalid JSON request body' }
+  }
+}
+
 function getSystemPrompt(type: AIRequest['type']): string {
   const basePrompt = `You are an expert resume writer and career coach. Provide professional, ATS-friendly suggestions. Never invent false information, metrics, or achievements. If information is missing, suggest where the user could add genuine details.`
 
@@ -358,6 +409,74 @@ serve(async (req) => {
       )
     }
 
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+    if (!supabaseUrl || !anonKey) {
+      console.error('Missing Supabase authentication configuration')
+      return new Response(
+        JSON.stringify({ error: 'Server configuration error' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const supabaseUser = createClient(supabaseUrl, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: { headers: { Authorization: authHeader } },
+    })
+
+    const { data: { user }, error: userError } = await supabaseUser.auth.getUser()
+    if (userError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid or expired session' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (!req.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+      return new Response(
+        JSON.stringify({ error: 'Content-Type must be application/json' }),
+        { status: 415, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const parsedBody = await readJsonBody(req)
+    if (!parsedBody.ok) {
+      return new Response(
+        JSON.stringify({ error: parsedBody.message }),
+        { status: parsedBody.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (!parsedBody.value || typeof parsedBody.value !== 'object' || Array.isArray(parsedBody.value)) {
+      return new Response(
+        JSON.stringify({ error: 'Request body must be a JSON object' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const body = parsedBody.value as AIRequest
+    if (!allowedTypes.has(body.type)) {
+      return new Response(
+        JSON.stringify({ error: 'Unsupported AI request type' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) {
+      return new Response(
+        JSON.stringify({ error: 'Request data must be a JSON object' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if ((body.targetRole !== undefined && typeof body.targetRole !== 'string') ||
+        (body.jobDescription !== undefined && typeof body.jobDescription !== 'string')) {
+      return new Response(
+        JSON.stringify({ error: 'Target role and job description must be text' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     // Get AI provider configuration from environment
     const geminiApiKey = Deno.env.get('GEMINI_API_KEY')
     const openaiApiKey = Deno.env.get('OPENAI_API_KEY')
@@ -402,32 +521,7 @@ serve(async (req) => {
       )
     }
 
-    // Verify user
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!
-    
-    const supabaseUser = createClient(supabaseUrl, anonKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-      global: { headers: { Authorization: authHeader } },
-    })
-
-    const { data: { user }, error: userError } = await supabaseUser.auth.getUser()
-    if (userError || !user) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid or expired session' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    const body: AIRequest = await req.json()
     const { type, data, targetRole, jobDescription } = body
-
-    if (!type || !data) {
-      return new Response(
-        JSON.stringify({ error: 'Missing required fields: type, data' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
 
     const systemPrompt = getSystemPrompt(type)
     const userPrompt = buildUserPrompt(body)

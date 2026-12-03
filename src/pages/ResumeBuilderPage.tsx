@@ -28,8 +28,6 @@ import { exportResumeToDocx, getSafeFileName as getDocxSafeFileName, triggerDown
 import { downloadResumeAsPdf } from '@/utils/pdfExport'
 import { downloadResumeAsPng } from '@/utils/pngExport'
 
-interface ResumeBuilderPageProps {}
-
 export function ResumeBuilderPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()

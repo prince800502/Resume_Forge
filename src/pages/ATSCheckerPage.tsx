@@ -40,8 +40,6 @@ import { FloatingParticles, MorphingBlobs, PageTransition, StaggerContainer } fr
 import toast from 'react-hot-toast'
 import { clsx } from 'clsx'
 
-interface ATSCheckerPageProps {}
-
 export function ATSCheckerPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
